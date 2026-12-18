@@ -1,149 +1,200 @@
-/**
- * Folded for Fame | South Daddy Productions
- * Single-page behavior adapted from BootstrapMade Workfolio.
- * https://bootstrapmade.com/workfolio-bootstrap-portfolio-template/
- */
-
+/* Folded for Fame · South Daddy Productions · BootstrapMade Workfolio */
 (() => {
   'use strict';
-
-  const body = document.body;
-  const toggle = document.querySelector('.mobile-nav-toggle');
-  const toggleIcon = toggle?.querySelector('i');
-  const nav = document.getElementById('navmenu');
-  const navList = document.getElementById('navmenu-list');
-  const scrollTop = document.getElementById('scroll-top');
-  const navLinks = [...document.querySelectorAll('#navmenu a[href^="#"]')];
-
-  function setMobileNav(open) {
-    body.classList.toggle('mobile-nav-active', open);
-    if (toggle) {
-      toggle.setAttribute('aria-expanded', String(open));
-      toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
-    }
-    toggleIcon?.classList.toggle('bi-list', !open);
-    toggleIcon?.classList.toggle('bi-x', open);
+  const root = document.documentElement;
+  const topLink = document.getElementById('scroll-top');
+  function scrollState() {
+    topLink.classList.toggle('active', scrollY > innerHeight && scrollY + innerHeight < document.documentElement.scrollHeight - 120);
   }
+  document.addEventListener('scroll', scrollState, {passive:true});
+  window.addEventListener('resize', scrollState);
+  window.addEventListener('load', scrollState);
+  scrollState();
+  document.getElementById('copyright-year').textContent = new Date().getFullYear();
 
-  toggle?.addEventListener('click', () => {
-    setMobileNav(!body.classList.contains('mobile-nav-active'));
-  });
+  // The second identical group moves into place as the first leaves.
+  const tape = document.querySelector('.ticker-track');
+  tape.append(tape.firstElementChild.cloneNode(true));
+  tape.classList.add('loop');
 
-  navLinks.forEach(link => link.addEventListener('click', () => setMobileNav(false)));
+  const reduce = matchMedia('(prefers-reduced-motion:reduce)');
+  const motion = document.querySelector('.motion-control');
+  const updateMotion = paused => {
+    root.classList.toggle('motion-paused', paused);
+    root.classList.toggle('motion-opt-in', !paused && reduce.matches);
+    const label = paused ? 'Play motion' : 'Pause motion';
+    motion.title = label;
+    motion.setAttribute('aria-label',label);
+    motion.firstElementChild.className = paused ? 'bi bi-play-fill' : 'bi bi-pause-fill';
+    document.dispatchEvent(new Event('fff:motion'));
+  };
+  updateMotion(reduce.matches);
+  motion.hidden = false;
+  motion.addEventListener('click', () => updateMotion(!root.classList.contains('motion-paused')));
+  reduce.addEventListener('change', () => updateMotion(reduce.matches));
 
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && body.classList.contains('mobile-nav-active')) {
-      setMobileNav(false);
-      toggle?.focus();
-    }
-  });
-
-  nav?.addEventListener('click', event => {
-    if (body.classList.contains('mobile-nav-active') && navList && !navList.contains(event.target) && !toggle?.contains(event.target)) {
-      setMobileNav(false);
-    }
-  });
-
-  window.addEventListener('resize', () => {
-    if (window.innerWidth >= 1200 && body.classList.contains('mobile-nav-active')) setMobileNav(false);
-  });
-
-  function updateScrollState() {
-    const scrollY = window.scrollY;
-    body.classList.toggle('scrolled', scrollY > 100);
-    scrollTop?.classList.toggle('active', scrollY > 100);
-
-    let activeId = '';
-    for (const link of navLinks) {
-      const id = link.getAttribute('href')?.slice(1);
-      const section = id ? document.getElementById(id) : null;
-      if (section && scrollY + 170 >= section.offsetTop) activeId = id;
-    }
-    navLinks.forEach(link => {
-      link.classList.toggle('active', link.getAttribute('href') === `#${activeId}`);
-    });
-  }
-
-  document.addEventListener('scroll', updateScrollState, { passive: true });
-  window.addEventListener('load', updateScrollState);
-  updateScrollState();
-
-  scrollTop?.addEventListener('click', event => {
-    event.preventDefault();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-
-  // Scroll effects are a progressive enhancement. Show content without AOS, too.
-  if (window.AOS?.init) {
-    window.AOS.init({ duration: 650, easing: 'ease-out-cubic', once: true, mirror: false });
-  } else {
-    document.querySelectorAll('[data-aos]').forEach(element => element.classList.add('aos-animate'));
-  }
-
-  const copyrightYear = document.getElementById('copyright-year');
-  if (copyrightYear) copyrightYear.textContent = String(new Date().getFullYear());
-
-  // Formspark: submit without leaving the page. The HTML POST still works without JS.
-  const applicationForm = document.getElementById('fff-application-form');
-  const applicationSuccess = document.getElementById('application-success');
-  const applicationError = document.getElementById('application-error');
-  const submitButton = applicationForm?.querySelector('button[type="submit"]');
-  let submitting = false;
-  let submitted = false;
-
-  applicationForm?.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (submitting || submitted || !applicationForm.reportValidity()) return;
-
-    submitting = true;
-    if (submitButton) submitButton.disabled = true;
-    if (applicationError) applicationError.hidden = true;
-
-    // Native HTML posts use dotted field names; Formspark AJAX expects nested _email.
-    const fields = Object.fromEntries(new FormData(applicationForm).entries());
-    const subject = fields['_email.subject'];
-    const from = fields['_email.from'];
-    delete fields['_email.subject'];
-    delete fields['_email.from'];
-    const payload = { ...fields, _email: { subject, from } };
-
+  // Keep the casting form and analytics independent of each other.
+  function track(name, params) {
     try {
-      const response = await fetch(applicationForm.action, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify(payload)
-      });
-      if (!response.ok) throw new Error(`Formspark HTTP ${response.status}`);
-
-      submitted = true;
-      applicationForm.hidden = true;
-      if (applicationSuccess) {
-        applicationSuccess.hidden = false;
-        applicationSuccess.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
-      if (typeof window.gtag === 'function') {
-        window.gtag('event', 'application_success', { form_name: 'folded_for_fame_casting' });
-      }
-    } catch (error) {
-      // Do not automatically retry: the server may have received an ambiguous request.
-      console.error('Folded for Fame application submission could not be confirmed.', error);
-      if (applicationError) applicationError.hidden = false;
-    } finally {
-      submitting = false;
-      if (submitButton && !submitted) submitButton.disabled = false;
-    }
-  });
-
-  document.addEventListener('click', event => {
-    const link = event.target.closest('a[data-track]');
-    if (!link || typeof window.gtag !== 'function') return;
-    const external = new URL(link.href, window.location.href).origin !== window.location.origin;
-    window.gtag('event', external ? 'outbound_channel_click' : 'casting_cta_click', {
-      link_context: link.dataset.track,
-      link_url: link.href
+      if (typeof window.gtag === 'function') window.gtag('event', name, params);
+    } catch { /* Tracking is optional. */ }
+  }
+  document.addEventListener('click', e => {
+    const link = e.target.closest('a[data-track]');
+    if (!link) return;
+    const external = link.origin !== location.origin;
+    track(external ? 'outbound_channel_click' : 'casting_cta_click', {
+      link_context:link.dataset.track,
+      link_url:external ? link.href : link.hash
     });
   });
+
+  const form = document.getElementById('fff-application-form');
+  const success = document.getElementById('application-success');
+  const error = document.getElementById('application-error');
+  const submit = form.querySelector('[type="submit"]');
+  const sample = form.elements.social_link;
+  const first = document.getElementById('contact-step');
+  const second = document.getElementById('experience-step');
+  const next = document.getElementById('application-next');
+  const back = document.getElementById('application-back');
+  const progress = document.getElementById('step-label');
+  const title = document.getElementById('form-title');
+  const contact = [...first.querySelectorAll('input')];
+
+  // Native multi-select and one-page POST remain available without JavaScript.
+  const select = form.querySelector('select[name="performance_background"]');
+  const chips = document.createElement('div');
+  chips.className = 'chips';
+  const backgrounds = [...select.options].map(option => {
+    const chip = document.createElement('label');
+    const box = document.createElement('input');
+    const text = document.createElement('span');
+    chip.className = 'chip';
+    box.type = 'checkbox';
+    box.name = select.name;
+    box.value = option.value;
+    box.checked = option.selected;
+    text.textContent = option.text;
+    chip.append(box, text);
+    chips.append(chip);
+    return box;
+  });
+  select.replaceWith(chips);
+
+  function isMovementSample(input) {
+    if (/^@[\p{L}\p{N}._-]+$/u.test(input) && /[\p{L}\p{N}]/u.test(input)) return true;
+    if (/\s/.test(input)) return false;
+    try {
+      const url = new URL(/^https?:\/\//i.test(input) ? input : 'https://' + input);
+      return /^https?:$/.test(url.protocol) && !url.username && !url.password &&
+        /^[^.]+\..+[^.]$/.test(url.hostname) && !url.hostname.includes('..');
+    } catch { return false; }
+  }
+
+  function validate() {
+    const present = backgrounds.some(box => box.checked);
+    backgrounds[0].setCustomValidity(present ? '' : 'Select at least one background.');
+    sample.setCustomValidity(!sample.value || isMovementSample(sample.value.trim()) ? '' : 'Enter a public profile or video link, or an @handle.');
+    for (const field of [form.elements.namedItem('name'), form.elements.location]) {
+      field.setCustomValidity(field.value && !field.value.trim() ? 'Please enter a response.' : '');
+    }
+  }
+
+  function step(number, focus = true) {
+    first.hidden = number !== 1;
+    second.hidden = number !== 2;
+    progress.textContent = 'Step ' + number + ' of 2';
+    if (focus) {
+      title.focus({preventScroll:true});
+      const top = form.getBoundingClientRect().top;
+      const offset = document.getElementById('header').getBoundingClientRect().bottom;
+      if (top < offset || top > innerHeight * .38) form.scrollIntoView({block:'start',behavior:'instant'});
+    }
+  }
+
+  let state = 'ready';
+  function continueApplication() {
+    validate();
+    for (const field of contact) {
+      if (field.validity.valid) continue;
+      if (first.hidden) step(1);
+      field.reportValidity();
+      return false;
+    }
+    if (!first.hidden) {
+      step(2);
+      return false;
+    }
+    return true;
+  }
+
+  next.addEventListener('click', continueApplication);
+  back.addEventListener('click', () => {
+    if (state === 'ready') step(1);
+  });
+  form.addEventListener('input', validate);
+  form.addEventListener('change', validate);
+  window.addEventListener('pageshow',validate);
+  validate();
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    // Enter on step one advances the form. No partial application is sent.
+    if (state !== 'ready' || !continueApplication()) return;
+    if (!form.reportValidity() || form.elements._honeypot.value) return;
+
+    state = 'sending';
+    error.hidden = true;
+    back.disabled = submit.disabled = true;
+    submit.querySelector('span').textContent = 'Sending…';
+    form.setAttribute('aria-busy','true');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    let status = 0;
+    try {
+      const data = new FormData(form);
+      const fields = Object.fromEntries(data);
+      fields.performance_background = data.getAll('performance_background').join(', ');
+      fields._email = {subject:data.get('_email.subject'),from:data.get('_email.from')};
+      delete fields['_email.subject'];
+      delete fields['_email.from'];
+      for (const key of ['name','location','email','social_link','message']) fields[key] = fields[key].trim();
+
+      const response = await fetch(form.action, {
+        method:'POST', headers:{'Content-Type':'application/json',Accept:'application/json'},
+        body:JSON.stringify(fields), signal:controller.signal, redirect:'error'
+      });
+      status = response.status;
+      if (!response.ok) throw Error('Request rejected');
+      state = 'sent';
+    } catch {
+      // Keep entries intact. Never automatically repeat an uncertain POST.
+      error.textContent = status === 429
+        ? 'Too many requests. Please wait a few minutes before trying again.'
+        : status >= 400 && status < 500
+          ? 'Your application wasn’t accepted. Check your entries and try again.'
+          : 'We couldn’t confirm delivery. Your answers are still here. Check your connection before trying again.';
+      error.hidden = false;
+      state = 'ready';
+      back.disabled = submit.disabled = false;
+      submit.querySelector('span').textContent = 'Send application';
+    } finally {
+      clearTimeout(timeout);
+      form.removeAttribute('aria-busy');
+    }
+    if (state === 'ready') {
+      error.focus();
+      return;
+    }
+    form.hidden = true;
+    success.hidden = false;
+    success.focus();
+    track('application_success', {form_name:'folded_for_fame_casting'});
+  });
+
+  form.noValidate = true;
+  title.setAttribute('aria-describedby','step-label');
+  next.hidden = back.hidden = progress.hidden = false;
+  step(1, false);
 })();
